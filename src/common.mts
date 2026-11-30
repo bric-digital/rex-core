@@ -1,3 +1,5 @@
+// TODO: Investigate merging with types.mts
+
 export interface REXUIDefinition {
   title:string,
   identifier:string,

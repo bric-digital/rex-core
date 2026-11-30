@@ -1,5 +1,7 @@
 import check from 'check-types'
 
+import { REXMessage, REXMessageResponse, REXWaitForConfigurationMessage, REXWaitForConfigurationMessageResponse } from './types.mjs'
+
 import { type REXConfiguration, hash, scopeConfigurationUrl } from "./common.mjs"
 
 export interface EventPayload {
@@ -208,11 +210,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       }
     }
   },
-  handleMessage: (message:any, sender:chrome.runtime.MessageSender|null, sendResponse:(response:any) => void):boolean => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  handleMessage: (message:REXMessage, sender:chrome.runtime.MessageSender|null, sendResponse:(response:REXMessageResponse) => void):boolean => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    // TODO: Check if TypeScript makes the test below redundant...
     if (check.function(sendResponse) === false) {
       throw new Error(`sendResponse is not a function.`)
     }
 
+    // TODO: Refactor loadPageScript below
     if (sender !== null && message.messageType === 'loadPageScript') {
       if (sender.tab !== undefined && sender.tab.id) {
         console.log('[rex-core] Loading content script...')
@@ -235,6 +239,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       return true
     }
 
+    // TODO: Refactor/remove loadInitialConfiguration below
     if (message.messageType == 'loadInitialConfiguration') {
       rexCorePlugin.initializeConfiguration(message.configuration)
         .then((response:string) => {
@@ -245,38 +250,53 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     }
 
     if (message.messageType == 'waitForConfiguration') {
-      const event = message.event
+      const configMessage = message as REXWaitForConfigurationMessage
 
-      if (event !== undefined) {
-        if (event.timeout !== undefined) {
-          const start = Date.now()
+      const start = Date.now()
 
-          const checkConfig = () => {
-            const now = Date.now()
+      const checkConfig = () => {
+        const now = Date.now()
 
-            rexCorePlugin.fetchConfiguration()
-              .then((configuration:REXConfiguration) => {
-                if (configuration === undefined) {
-                  throw new Error(`Configuration is undefined.`)
-                } else {
-                  sendResponse(configuration)
+        rexCorePlugin.fetchConfiguration()
+          .then((configuration:REXConfiguration) => {
+            if (configuration === undefined) {
+              if (now - start < configMessage.timeoutMs) {
+                self.setTimeout(checkConfig, 250)
+              } else {
+                const errorResponse: REXMessageResponse = {
+                  messageType: message.messageType,
+                  outcome: 'timeout',
+                  error: {
+                    message: `Timeout exceeded: ${configMessage.timeoutMs}`
+                  }
                 }
-              }).catch((err) => {
-                if (now - start > event.timeout) {
-                  throw new Error(`event.timeout exceeded: ${event.timeout} - ${err}`)
-                } else {
-                  self.setTimeout(checkConfig, 250)
-                }
-              })
-          }
 
-          checkConfig()
-        } else {
-          throw new Error('event.timeout is undefined')
-        }
-      } else {
-        throw new Error('event is undefined')
+                sendResponse(errorResponse)
+              }
+            } else {
+              const configResponse: REXWaitForConfigurationMessageResponse = {
+                messageType: message.messageType,
+                outcome: 'success',
+                configuration
+              }
+
+              sendResponse(configResponse)
+            }
+          }).catch((err) => {
+            const errorResponse: REXMessageResponse = {
+              messageType: message.messageType,
+              outcome: 'error',
+              error: {
+                message: `Error encountered: ${err}`,
+                error: err,
+              }
+            }
+
+            sendResponse(errorResponse)
+          })
       }
+
+      checkConfig()
 
       return true
     }
