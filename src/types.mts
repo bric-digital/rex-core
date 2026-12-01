@@ -46,6 +46,44 @@ export class DateString {
   }
 }
 
+export class REXStackOperator<T> {
+  private stack:T[] = []
+
+  push(...elements:T[]) {
+    this.stack.push(...elements)
+  }
+
+  run(operation:(item:T) => Promise<void>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const processNext = () => {
+        if (this.stack.length === 0) {
+          resolve()
+        } else {
+          const item:T|undefined = this.stack.pop()
+
+          if (item !== undefined) {
+            try {
+              operation(item)
+                .then(() => {
+                  processNext()
+                })
+                .catch((err) => {
+                  reject(err)
+                })
+            } catch (err) {
+              reject(err)
+            }
+          } else {
+            processNext()
+          }
+        }
+      }
+
+      processNext()
+    })
+  }
+}
+
 export interface REXError {
     message: string,
     error?: Error
@@ -58,7 +96,8 @@ export interface REXMessage {
 export interface REXMessageResponse {
     messageType: string,
     outcome: 'success'|'error'|'no-handler'|'timeout',
-    error?: REXError
+    error?: REXError,
+    responses?: REXMessageResponse[]
 }
 
 export interface REXWaitForConfigurationMessage extends REXMessage {
@@ -66,16 +105,57 @@ export interface REXWaitForConfigurationMessage extends REXMessage {
 }
 
 export interface REXWaitForConfigurationMessageResponse extends REXMessageResponse {
-    configuration: REXConfiguration // TODO: Revisit if this can be more strongly typed.
+    configuration: REXConfiguration
 }
 
 export interface REXPersistentEventMessage extends REXMessage {
     name: string,
     source: string,
     when: DateString,
-    payload: any,
+    payload: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+export interface REXPersistentEventMessageResponse extends REXMessageResponse {
+  destinations: string[]
 }
 
 export interface REXPersistentEventMessageResponse extends REXMessageResponse {
     destinations: string[]
+}
+
+export interface REXUpdateConfigurationMessage extends REXMessage {
+    configuration: REXConfiguration
+}
+
+export interface REXRefreshConfigurationMessage extends REXMessage {
+    configuration: REXConfiguration
+}
+
+export interface REXSetIdentifierMessage extends REXMessage {
+    identifier: string
+}
+
+export interface REXFetchIdentifierMessageResponse extends REXMessageResponse {
+    identifier: string
+}
+
+export interface REXFetchInstallTimeMessageResponse extends REXMessageResponse {
+    installed: DateString
+}
+
+export interface REXFetchValueMessage extends REXMessage {
+  key: string
+}
+export interface REXFetchValueMessageResponse extends REXMessageResponse {
+  key: string,
+  value: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+export interface REXStoreValueMessage extends REXMessage {
+  key: string,
+  value: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+export interface REXStoreValueMessageResponse extends REXFetchValueMessageResponse {
+  created?: boolean
 }
