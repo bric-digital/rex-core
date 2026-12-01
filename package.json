@@ -17,11 +17,26 @@
         "url": "git+https://github.com/bric-digital/rex-core.git"
     },
     "exports": {
-        "./browser": "./src/browser.mts",
-        "./common": "./src/common.mts",
-        "./types": "./src/types.mts",
-        "./extension": "./src/extension.mts",
-        "./service-worker": "./src/service-worker.mts"
+        "./browser":  {
+            "types": "./dist/src/browser.d.mts",
+            "default": "./dist/src/browser.mjs"
+        },
+        "./common":  {
+            "types": "./dist/src/common.d.mts",
+            "default": "./dist/src/common.mjs"
+        },
+        "./types": {
+            "types": "./dist/src/types.d.mts",
+            "default": "./dist/src/types.mjs"
+        },
+        "./extension": {
+            "types": "./dist/src/extension.d.mts",
+            "default": "./dist/src/extension.mjs"
+        },
+        "./service-worker": {
+            "types": "./dist/src/service-worker.d.mts",
+            "default": "./dist/src/service-worker.mjs"
+        }
     },
     "scripts": {
         "build": "tsc",
@@ -33,7 +48,8 @@
         "test:headed": "playwright test --headed",
         "test:ui": "playwright test --ui",
         "test:unit": "playwright test specs/",
-        "server": "node tests/scripts/run-server.js"
+        "server": "node tests/scripts/run-server.js",
+        "prepare": "npm run build"
     },
     "dependencies": {
         "@eslint/js": "^10.0.1",
