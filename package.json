@@ -19,6 +19,7 @@
     "exports": {
         "./browser": "./src/browser.mts",
         "./common": "./src/common.mts",
+        "./types": "./src/types.mts",
         "./extension": "./src/extension.mts",
         "./service-worker": "./src/service-worker.mts"
     },
