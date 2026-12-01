@@ -51,6 +51,7 @@
         "server": "node tests/scripts/run-server.js",
         "prepare": "npm run build"
     },
+    "files": ["dist"],    
     "dependencies": {
         "@eslint/js": "^10.0.1",
         "@js-temporal/polyfill": "^0.5.1",
@@ -68,9 +69,9 @@
         "jiti": "^2.7.0",
         "jquery": "^4.1.0",
         "psl": "^1.15.0",
-        "typescript-eslint": "^8.74.0"
     },
     "devDependencies": {
-        "express": "^5.2.1"
+        "express": "^5.2.1",
+        "typescript-eslint": "^8.74.0"
     }
 }
