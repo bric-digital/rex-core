@@ -1,5 +1,15 @@
 import check from 'check-types'
 
+import { Temporal, toTemporalInstant } from '@js-temporal/polyfill'
+
+declare global {
+  interface Date {
+    toTemporalInstant(): Temporal.Instant;
+  }
+}
+
+Date.prototype.toTemporalInstant = toTemporalInstant as unknown as typeof Date.prototype.toTemporalInstant
+
 export class DateString {
   value:Temporal.Instant|null = null
   originalValue:string = ''
