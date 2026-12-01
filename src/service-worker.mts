@@ -13,14 +13,16 @@ import {
   type REXFetchValueMessageResponse,
   type REXStoreValueMessage,
   type REXStoreValueMessageResponse,
-  type REXSetScopeMessage,
-  type REXSetScopeMessageResponse,
-  type REXFetchScopeMessageResponse,
+  type REXSetContextMessage,
+  type REXSetContextMessageResponse,
+  type REXFetchContextMessageResponse,
+  type REXLoadInitialConfigurationMessage,
+  type REXConfiguration,
   DateString,
   REXStackOperator,
 } from './types.mjs'
 
-import { type REXConfiguration, hash, scopeConfigurationUrl } from "./common.mjs"
+import { hash, contextConfigurationUrl } from "./common.mjs"
 
 export interface EventPayload {
   'name':string,
@@ -120,7 +122,7 @@ function resolveConfigurationUrl(configUrlStr:string, identifier:string):string 
   return configUrlStr.replaceAll('<IDENTIFIER>', identifier)
 }
 
-const CONFIGURATION_SCOPE_STORAGE_KEY = 'rexConfigurationScope'
+const CONFIGURATION_CONTEXT_STORAGE_KEY = 'rexConfigurationContext'
 
 let rexDatabase:IDBDatabase|null = null
 
@@ -144,6 +146,9 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       type: 'panel',
       url: optionsUrl
     })
+  },
+  toString: () => {
+    return 'REX Core Plugin'
   },
   setup: () => {
     console.log(`[rex-core] Running setup...`)
@@ -212,7 +217,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
     request.onupgradeneeded = (event) => {
       console.log(`[rex-core] Database upgrade required...`)
-      console.log(event)
+      // console.log(event)
 
       rexDatabase = request.result
 
@@ -254,19 +259,25 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       return true
     }
 
-    // TODO: Determine if still needed...
-    // if (message.messageType == 'loadInitialConfiguration') {
-    //   const loadConfigMessage = message as REXLoadInitialConfigurationMessage
+    if (message.messageType == 'loadInitialConfiguration') {
+      const loadConfigMessage = message as REXLoadInitialConfigurationMessage
 
-    //   rexCorePlugin.initializeConfiguration(loadConfigMessage.configuration)
-    //     .then((response:string) => {
-    //       sendResponse({
-    //         messageType: message.messageType,
-    //         outcome: 'success'
-    //       })
-    //     })
-    //   return true
-    // }
+      rexCorePlugin.initializeConfiguration(loadConfigMessage.configuration)
+        .then((response:string) => {
+          if (response.toLowerCase().startsWith('error')) {
+            sendResponse({
+              messageType: message.messageType,
+              outcome: 'error'
+            })
+          } else {
+            sendResponse({
+              messageType: message.messageType,
+              outcome: 'success'
+            })
+          }
+        })
+      return true
+    }
 
     if (message.messageType == 'waitForConfiguration') {
       const configMessage = message as REXWaitForConfigurationMessage
@@ -334,15 +345,15 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       return true
     }
 
-    if (message.messageType === 'setConfigurationScope') {
-      const scopeMessage = message as REXSetScopeMessage
+    if (message.messageType === 'setConfigurationContext') {
+      const contextMessage = message as REXSetContextMessage
 
-      rexCorePlugin.setConfigurationScope(scopeMessage.scope)
-        .then((scope:{ [key: string]: string }) => {
-          const setResponse:REXSetScopeMessageResponse = {
-            messageType: scopeMessage.messageType,
+      rexCorePlugin.setConfigurationContext(contextMessage.context)
+        .then((context:{ [key: string]: string }) => {
+          const setResponse:REXSetContextMessageResponse = {
+            messageType: contextMessage.messageType,
             outcome: 'success',
-            scope
+            context
           }
 
           sendResponse(setResponse)
@@ -351,13 +362,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       return true
     }
 
-    if (message.messageType === 'fetchConfigurationScope') {
-      rexCorePlugin.fetchConfigurationScope()
-        .then((scope:{ [key: string]: string }) => {
-          const setResponse:REXFetchScopeMessageResponse = {
+    if (message.messageType === 'fetchConfigurationContext') {
+      rexCorePlugin.fetchConfigurationContext()
+        .then((context:{ [key: string]: string }) => {
+          const setResponse:REXFetchContextMessageResponse = {
             messageType: message.messageType,
             outcome: 'success',
-            scope
+            context
           }
           
           sendResponse(setResponse)
@@ -371,13 +382,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         .then((configuration:REXConfiguration) => {
           const configUrlStr = configuration['configuration_url'] as string
 
-          chrome.storage.local.get(['rexIdentifier', CONFIGURATION_SCOPE_STORAGE_KEY])
+          chrome.storage.local.get(['rexIdentifier', CONFIGURATION_CONTEXT_STORAGE_KEY])
             .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
               const idResponse:REXIdentifierResponse = response as REXIdentifierResponse
               const identifier = idResponse.rexIdentifier
-              const configurationScope = (response[CONFIGURATION_SCOPE_STORAGE_KEY] as { [key: string]: string } | undefined) ?? {}
+              const configurationContext = (response[CONFIGURATION_CONTEXT_STORAGE_KEY] as { [key: string]: string } | undefined) ?? {}
 
-              const configUrl:URL = scopeConfigurationUrl(resolveConfigurationUrl(configUrlStr, identifier), configurationScope, chrome.runtime.getURL('/'))
+              const configUrl:URL = contextConfigurationUrl(resolveConfigurationUrl(configUrlStr, identifier), configurationContext, chrome.runtime.getURL('/'))
 
               fetch(configUrl)
                 .then((response: Response) => {
@@ -681,6 +692,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         cursorRequest.onerror = event => {
           console.log(`[rex-core] Error opening cursor:`)
           console.log(event)
+
           doInsert()
         }
       }
@@ -780,35 +792,31 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
   generateHash: (cleartext:string, algorithm:string = 'SHA-256'): Promise<string> => {
     return hash(cleartext, algorithm)
   },
-  // Configuration scope: persisted client-defined key/value pairs appended to
-  // every remote configuration fetch (see scopeConfigurationUrl). Merge
-  // semantics: string values set or replace a key, null (or undefined) deletes
-  // it, keys not mentioned are untouched. Resolves with the resulting scope.
-  fetchConfigurationScope: ():Promise<{ [key: string]: string }> => {
-    return chrome.storage.local.get(CONFIGURATION_SCOPE_STORAGE_KEY)
+  fetchConfigurationContext: ():Promise<{ [key: string]: string }> => {
+    return chrome.storage.local.get(CONFIGURATION_CONTEXT_STORAGE_KEY)
       .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-        const storedScope = response[CONFIGURATION_SCOPE_STORAGE_KEY] as { [key: string]: string } | undefined
+        const storedContext = response[CONFIGURATION_CONTEXT_STORAGE_KEY] as { [key: string]: string } | undefined
 
-        return storedScope ?? {}
+        return storedContext ?? {}
       })
   },
-  setConfigurationScope: (scope:{ [key: string]: string | null }):Promise<{ [key: string]: string }> => {
-    return rexCorePlugin.fetchConfigurationScope()
-      .then((currentScope) => {
-        const updatedScope:{ [key: string]: string } = { ...currentScope }
+  setConfigurationContext: (context:{ [key: string]: string | null }):Promise<{ [key: string]: string }> => {
+    return rexCorePlugin.fetchConfigurationContext()
+      .then((currentContext) => {
+        const updatedContext:{ [key: string]: string } = { ...currentContext }
 
-        for (const scopeKey of Object.keys(scope ?? {})) {
-          const scopeValue = scope[scopeKey]
+        for (const key of Object.keys(context ?? {})) {
+          const value = context[key]
 
-          if (scopeValue === null || scopeValue === undefined) {
-            delete updatedScope[scopeKey]
-          } else if (typeof scopeValue === 'string') {
-            updatedScope[scopeKey] = scopeValue
+          if (value === null || value === undefined) {
+            delete updatedContext[key]
+          } else if (typeof value === 'string') {
+            updatedContext[key] = value
           }
         }
 
-        return chrome.storage.local.set({ [CONFIGURATION_SCOPE_STORAGE_KEY]: updatedScope })
-          .then(() => updatedScope)
+        return chrome.storage.local.set({ [CONFIGURATION_CONTEXT_STORAGE_KEY]: updatedContext })
+          .then(() => updatedContext)
       })
   }
 }

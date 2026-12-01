@@ -1,7 +1,5 @@
 import check from 'check-types'
 
-import { type REXConfiguration } from "./common.mjs"
-
 export class DateString {
   value:Temporal.Instant|null = null
   originalValue:string = ''
@@ -24,7 +22,7 @@ export class DateString {
         this.value = Temporal.Instant.from(value)
         this.originalValue = `other:${value}`
       } catch {
-        console.log(`[rex-types / DateString] Unable to parse ${value} of type "${typeof value}".`)
+        console.log(`[rex-core / DateString] Unable to parse ${value} of type "${typeof value}".`)
         this.originalValue = `${value}`
         this.value = null
       }
@@ -162,18 +160,35 @@ export interface REXStoreValueMessageResponse extends REXFetchValueMessageRespon
   created?: boolean
 }
 
-export interface REXSetScopeMessage extends REXMessage {
-  scope: {
+export interface REXSetContextMessage extends REXMessage {
+  context: {
     [key: string]: string | null
   }
 }
 
-export interface REXSetScopeMessageResponse extends REXMessageResponse {
-  scope: {
-    [key: string]: string | null
+export interface REXSetContextMessageResponse extends REXMessageResponse {
+  context: {
+    [key: string]: string
   }
 }
 
-export interface REXFetchScopeMessageResponse extends REXSetScopeMessageResponse { // eslint-disable-line @typescript-eslint/no-empty-object-type
+export interface REXFetchContextMessageResponse extends REXSetContextMessageResponse { // eslint-disable-line @typescript-eslint/no-empty-object-type
   // Declared as separate type in case expanded in the future.
+}
+
+export interface REXLoadInitialConfigurationMessage extends REXMessage {
+  configuration: REXConfiguration
+}
+
+export interface REXUIDefinition {
+  title:string,
+  identifier:string,
+  depends_on:string[]
+  load_dynamic?:boolean
+}
+
+export interface REXConfiguration {
+  ui:REXUIDefinition[],
+  configuration_url:string,
+  [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
 }

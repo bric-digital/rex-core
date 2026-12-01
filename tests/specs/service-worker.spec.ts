@@ -47,7 +47,10 @@ test('Service worker test: Local configuration mode fetches the bundled config',
         })
       })
       .then((workerResponse) => {
-        expect(workerResponse).toMatchObject({ identifier: 'rex-core-test' })
+        expect(workerResponse).toMatchObject({
+          messageType: "refreshConfiguration",
+          outcome: "success",
+        })
 
         resolve()
       })
@@ -155,46 +158,50 @@ test('Service worker test: Hash generation (SHA-512)', async ({serviceWorker}) =
   })
 })
 
-// Configuration scope: client-defined key/value pairs appended as query
-// parameters to every remote configuration fetch. Lets a client scope config
-// resolution (e.g. by study or cohort) without rex-core knowing the vocabulary.
-test('Service worker test: configuration scope merges, deletes, and persists', async ({serviceWorker}) => {
-  const scope = await serviceWorker.evaluate(async () => {
+test('Service worker test: configuration context merges, deletes, and persists', async ({serviceWorker}) => {
+  const context = await serviceWorker.evaluate(async () => {
     await new Promise((ready) => self.setTimeout(ready, 1500))
 
     await new Promise((set) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'setConfigurationScope',
-        'scope': { 'study': 'demo-study', 'cohort': 'a' }
+        'messageType': 'setConfigurationContext',
+        'context': { 'study': 'demo-study', 'cohort': 'a' }
       }, this, set)
     })
 
     // Merge a change and a deletion in one call.
     await new Promise((set) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'setConfigurationScope',
-        'scope': { 'cohort': null, 'wave': '2' }
+        'messageType': 'setConfigurationContext',
+        'context': { 'cohort': null, 'wave': '2' }
       }, this, set)
     })
 
     return new Promise((fetched) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'fetchConfigurationScope'
+        'messageType': 'fetchConfigurationContext'
       }, this, fetched)
     })
   })
 
-  expect(scope).toEqual({ 'study': 'demo-study', 'wave': '2' })
+  expect(context).toEqual({
+    messageType: "fetchConfigurationContext",
+    outcome: "success",
+    context: {
+      study: "demo-study",
+      wave: "2",
+    }
+  })
 })
 
-test('Service worker test: refreshConfiguration appends the scope to the fetch url', async ({serviceWorker}) => {
+test('Service worker test: refreshConfiguration appends the context to the fetch url', async ({serviceWorker}) => {
   const requestedUrl = await serviceWorker.evaluate(async () => {
     await new Promise((ready) => self.setTimeout(ready, 1500))
 
     await new Promise((set) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'setConfigurationScope',
-        'scope': { 'study': 'demo study' }
+        'messageType': 'setConfigurationContext',
+        'context': { 'study': 'demo study' }
       }, this, set)
     })
 
@@ -227,14 +234,14 @@ test('Service worker test: refreshConfiguration appends the scope to the fetch u
   expect(requestedUrl).toContain('study=demo+study')
 })
 
-test('Service worker test: a scope key already present in the url is not overridden', async ({serviceWorker}) => {
+test('Service worker test: a context key already present in the url is not overridden', async ({serviceWorker}) => {
   const requestedUrl = await serviceWorker.evaluate(async () => {
     await new Promise((ready) => self.setTimeout(ready, 1500))
 
     await new Promise((set) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'setConfigurationScope',
-        'scope': { 'study': 'scope-study' }
+        'messageType': 'setConfigurationContext',
+        'context': { 'study': 'context-study' }
       }, this, set)
     })
 
@@ -261,20 +268,17 @@ test('Service worker test: a scope key already present in the url is not overrid
   })
 
   expect(requestedUrl).toContain('study=url-study')
-  expect(requestedUrl).not.toContain('scope-study')
+  expect(requestedUrl).not.toContain('context-study')
 })
 
-// A configuration_url may be a bare relative path rather than an absolute URL
-// (the bundled test config uses 'config.json'). Scoping resolves it against the
-// extension and leaves it unscoped, rather than failing to parse it as a URL.
-test('Service worker test: a relative configuration url stays extension-local and unscoped', async ({serviceWorker}) => {
+test('Service worker test: a relative configuration url stays extension-local and without context', async ({serviceWorker}) => {
   const requestedUrl = await serviceWorker.evaluate(async () => {
     await new Promise((ready) => self.setTimeout(ready, 1500))
 
     await new Promise((set) => {
       self.rexCorePlugin.handleMessage({
-        'messageType': 'setConfigurationScope',
-        'scope': { 'study': 'demo-study' }
+        'messageType': 'setConfigurationContext',
+        'context': { 'study': 'demo-study' }
       }, this, set)
     })
 
@@ -334,5 +338,5 @@ test('Service worker test: an updated value stays fetchable by its key', async (
     })
   })
 
-  expect(storedValue).toEqual('second')
+  expect(storedValue).toEqual({"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second"})
 })
