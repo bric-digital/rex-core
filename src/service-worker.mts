@@ -13,6 +13,9 @@ import {
   type REXFetchValueMessageResponse,
   type REXStoreValueMessage,
   type REXStoreValueMessageResponse,
+  type REXSetScopeMessage,
+  type REXSetScopeMessageResponse,
+  type REXFetchScopeMessageResponse,
   DateString,
   REXStackOperator,
 } from './types.mjs'
@@ -332,9 +335,17 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     }
 
     if (message.messageType === 'setConfigurationScope') {
-      rexCorePlugin.setConfigurationScope(message.scope)
+      const scopeMessage = message as REXSetScopeMessage
+
+      rexCorePlugin.setConfigurationScope(scopeMessage.scope)
         .then((scope:{ [key: string]: string }) => {
-          sendResponse(scope)
+          const setResponse:REXSetScopeMessageResponse = {
+            messageType: scopeMessage.messageType,
+            outcome: 'success',
+            scope
+          }
+
+          sendResponse(setResponse)
         })
 
       return true
@@ -343,7 +354,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     if (message.messageType === 'fetchConfigurationScope') {
       rexCorePlugin.fetchConfigurationScope()
         .then((scope:{ [key: string]: string }) => {
-          sendResponse(scope)
+          const setResponse:REXFetchScopeMessageResponse = {
+            messageType: message.messageType,
+            outcome: 'success',
+            scope
+          }
+          
+          sendResponse(setResponse)
         })
 
       return true
@@ -544,7 +561,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         }
 
         cursorRequest.onerror = event => {
-          console.log(`[rex-core] Fetch error for ${message.key}...`)
+          console.log(`[rex-core] Fetch error for ${fetchMessage.key}...`)
           console.log(event)
 
           sendResponse({
@@ -646,7 +663,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
               }
 
               updateRequest.onerror = function (updateEvent:any) { // eslint-disable-line @typescript-eslint/no-explicit-any
-                console.error(`[rex-core] Value NOT updated successfully. ${message.key} = ${newValue.value}.`)
+                console.error(`[rex-core] Value NOT updated successfully. ${storeMessage.key} = ${newValue.value}.`)
                 console.error(updateEvent)
 
                 sendResponse({

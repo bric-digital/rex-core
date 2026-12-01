@@ -1,3 +1,5 @@
+import check from 'check-types'
+
 import { type REXConfiguration } from "./common.mjs"
 
 export class DateString {
@@ -158,4 +160,20 @@ export interface REXStoreValueMessage extends REXMessage {
 
 export interface REXStoreValueMessageResponse extends REXFetchValueMessageResponse {
   created?: boolean
+}
+
+export interface REXSetScopeMessage extends REXMessage {
+  scope: {
+    [key: string]: string | null
+  }
+}
+
+export interface REXSetScopeMessageResponse extends REXMessageResponse {
+  scope: {
+    [key: string]: string | null
+  }
+}
+
+export interface REXFetchScopeMessageResponse extends REXSetScopeMessageResponse { // eslint-disable-line @typescript-eslint/no-empty-object-type
+  // Declared as separate type in case expanded in the future.
 }
