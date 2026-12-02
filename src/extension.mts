@@ -1,6 +1,17 @@
 import $ from 'jquery'
 
-import { type REXConfiguration, type REXUIDefinition, scopeConfigurationUrl } from "./common.mjs"
+import {
+  contextConfigurationUrl
+} from "./common.mjs"
+
+import {
+  type REXConfiguration,
+  type REXUIDefinition,
+  type REXFetchIdentifierMessageResponse,
+  type REXFetchContextMessageResponse,
+  type REXMessageResponse,
+  type REXWaitForConfigurationMessageResponse 
+} from './types.mjs'
 
 export class REXExtensionModule {
   instantiationTarget:string
@@ -53,6 +64,8 @@ export const rexCorePlugin = {
     depends_on: ['']
   },
   loadInitialConfigation: async function(configPath:string) {
+    // TODO: Make more robust (if needed) to reflect recent messaging changes
+
     return new Promise<string>((resolve, reject) => {
       let configUrl = configPath
 
@@ -67,11 +80,11 @@ export const rexCorePlugin = {
               chrome.runtime.sendMessage({
                 'messageType': 'loadInitialConfiguration',
                 'configuration': jsonData
-              }).then((response: string) => {
-                if (response.toLowerCase().startsWith('error')) {
-                  reject(`Received error from service worker: ${response}`)
+              }).then((messageResponse: REXMessageResponse) => {
+                if (messageResponse.outcome === 'error') {
+                  reject(`Received error from service worker: ${JSON.stringify(messageResponse)}`)
                 } else {
-                  resolve(response)
+                  resolve(messageResponse.outcome)
                 }
               })
             })
@@ -153,9 +166,10 @@ export const rexCorePlugin = {
   fetchCurrentInterface: async function() {
     return new Promise<REXUIDefinition>((resolve, reject) => {
       chrome.runtime.sendMessage({
-        'messageType': 'fetchConfiguration',
-      }).then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-        const configuration = response as REXConfiguration
+        'messageType': 'waitForConfiguration',
+        'timeout': 30000
+      }).then((response:REXWaitForConfigurationMessageResponse) => {
+        const configuration = response.configuration as REXConfiguration
 
         if (Array.isArray(configuration.ui)) {
           const pendingInterfaces:REXUIDefinition[] = [...configuration.ui]
@@ -283,8 +297,12 @@ export const rexCorePlugin = {
       chrome.runtime.sendMessage({
         'messageType': 'setIdentifier',
         'identifier': identifier
-      }).then(() => {
-        resolve()
+      }).then((response:REXMessageResponse) => {
+        if (response.outcome === 'success') {
+          resolve()
+        } else {
+          console.log(`[rex-core] Unable to set identifier: ${identifier}`)
+        }
       })
     })
   },
@@ -318,30 +336,20 @@ export class REXCoreIdentifierExtensionModule extends REXExtensionModule {
   async validateIdentifier(identifier:string, endpoint:string|null = null) {
     return new Promise<string>((resolve, reject) => {
       chrome.runtime.sendMessage({
-        'messageType': 'fetchConfiguration',
-      }).then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-        const configuration = response as REXConfiguration
-
-        if (['', undefined, null].includes(configuration as any)) { // eslint-disable-line @typescript-eslint/no-explicit-any
-          reject('Configuration not available. Please try again.')
-
-          return
-        }
+        messageType: 'waitForConfiguration',
+        timeout: 30000
+      }).then((response:REXWaitForConfigurationMessageResponse) => {
+        const configuration = response.configuration as REXConfiguration
 
         if (endpoint === null) {
-          endpoint = configuration['configuration_url'] as string
+          endpoint = configuration.configuration_url
         }
 
         const resolvedEndpoint = endpoint.replaceAll('<IDENTIFIER>', encodeURIComponent(identifier))
 
-        // Scope is advisory here: an unscoped fetch is far better than a hung
-        // one, so a failed scope lookup falls back to the empty scope rather
-        // than rejecting the whole validation.
-        chrome.runtime.sendMessage({ 'messageType': 'fetchConfigurationScope' })
-          .then((scopeResponse:{ [key: string]: string }|null) => scopeResponse ?? {})
-          .catch(() => ({}))
-          .then((configurationScope:{ [key: string]: string }) => {
-            const configUrl:URL = scopeConfigurationUrl(resolvedEndpoint, configurationScope, chrome.runtime.getURL('/'))
+        chrome.runtime.sendMessage({ messageType: 'fetchConfigurationContext' })
+          .then((contextResponse:REXFetchContextMessageResponse) => {
+            const configUrl:URL = contextConfigurationUrl(resolvedEndpoint, contextResponse.context, chrome.runtime.getURL('/'))
 
             fetch(configUrl)
               .then((response: Response) => {
@@ -349,13 +357,13 @@ export class REXCoreIdentifierExtensionModule extends REXExtensionModule {
                   response.json()
                     .then((jsonData:REXConfiguration) => {
                       chrome.runtime.sendMessage({
-                        'messageType': 'updateConfiguration',
-                        'configuration': jsonData
-                      }).then((response: string) => {
-                        if (response === null || response === undefined || response.toLowerCase().startsWith('error')) {
-                          reject(`Received error from service worker: ${response}`)
-                        } else {
+                        messageType: 'updateConfiguration',
+                        configuration: jsonData
+                      }).then((updateResponse:REXMessageResponse) => {
+                        if (updateResponse.outcome === 'success') {
                           resolve(identifier)
+                        } else {
+                          reject(`Received error from service worker: ${JSON.stringify(response, null, 2)}`)
                         }
                       })
                     })
@@ -412,11 +420,11 @@ export class REXCoreIdentifierExtensionModule extends REXExtensionModule {
     return new Promise<boolean>((resolve) => {
       if (requirement === 'has_identifier') {
         chrome.runtime.sendMessage({ 'messageType': 'getIdentifier' })
-          .then((identifier) => {
-            if ([null, undefined].includes(identifier) || identifier.length == 0) {
-              resolve(false)
-            } else {
+          .then((response:REXFetchIdentifierMessageResponse) => {
+            if (response.outcome === 'success') {
               resolve(true)
+            } else {
+              resolve(false)
             }
           })
       } else {

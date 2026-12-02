@@ -6,7 +6,7 @@ import { test, expect } from './fixtures.js';
  */
 
 test.describe('REX Core: Identifier Verification', () => {
-  test.setTimeout(60_000)  
+  test.setTimeout(30_000)  
 
   test('Validate identifier verification.', async ({ page, extensionId }) => {
     await page.waitForTimeout(2500);

@@ -16,7 +16,7 @@ rexCorePlugin.loadInitialConfigation('config.json')
   .then(function(result) {
     rexCorePlugin.refreshInterface()
   }, function (error) {
-    console.log(`Error loading initial configuration: ${error}`);
+    console.log(`[rex-core / test] Error loading initial configuration: ${JSON.stringify(error, null, 2)}`);
  
     rexCorePlugin.refreshInterface()
   })
