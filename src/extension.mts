@@ -10,7 +10,8 @@ import {
   type REXFetchIdentifierMessageResponse,
   type REXFetchContextMessageResponse,
   type REXMessageResponse,
-  type REXWaitForConfigurationMessageResponse 
+  type REXWaitForConfigurationMessageResponse,
+  type REXWaitForConfigurationMessage, 
 } from './types.mjs'
 
 export class REXExtensionModule {
@@ -166,9 +167,9 @@ export const rexCorePlugin = {
   fetchCurrentInterface: async function() {
     return new Promise<REXUIDefinition>((resolve, reject) => {
       chrome.runtime.sendMessage({
-        'messageType': 'waitForConfiguration',
-        'timeout': 30000
-      }).then((response:REXWaitForConfigurationMessageResponse) => {
+        messageType: 'waitForConfiguration',
+        timeoutMs: 30000
+      } as REXWaitForConfigurationMessage).then((response:REXWaitForConfigurationMessageResponse) => {
         const configuration = response.configuration as REXConfiguration
 
         if (Array.isArray(configuration.ui)) {
