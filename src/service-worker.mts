@@ -726,10 +726,14 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         }
       })
     }).then(() => {
-      const allResponse:REXMessageResponse = {
+      let allResponse:REXMessageResponse = {
         messageType: message.messageType,
         outcome: 'success',
         responses: moduleResponses
+      }
+
+      if (moduleResponses.length === 1) {
+        allResponse = moduleResponses[0] as REXMessageResponse
       }
 
       if (handled) { // Question: what to return when MULTIPLE modules return a response?
