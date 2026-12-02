@@ -460,6 +460,14 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
             outcome: 'success',
             identifier: idResponse.rexIdentifier
           }
+
+          if (messageResponse.identifier === undefined) {
+            messageResponse.outcome = 'error'
+
+            messageResponse.error = {
+              message: 'REX identifier is undefined and has not yet been set.'
+            }
+          }
           
           sendResponse(messageResponse)
         })
@@ -498,41 +506,6 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       sendResponse({
         messageType: message.messageType,
         outcome: 'success',
-      })
-
-      return true
-    }
-
-    // TODO: Evaluate performance of this new implementation.
-    if (message.messageType == 'logPersistentEvent') {
-      const eventMessage = message as REXPersistentEventMessage
-
-      const modules = new REXStackOperator<REXServiceWorkerModule>()
-
-      modules.push(...registeredExtensionModules)
-
-      const destinations:string[] = []
-
-      modules.run((module:REXServiceWorkerModule) => {
-        return new Promise<void>((resolve) => {
-          const handled:boolean = module.handleMessage(eventMessage, sender, (response:REXPersistentEventMessageResponse) => {
-            destinations.push(...response.destinations)
-
-            resolve()
-          })
-
-          if (handled === false) { // Not expecting a sendResponse call
-            resolve()
-          }
-        })
-      }).then(() => {
-        const logResponse:REXPersistentEventMessageResponse = {
-          messageType: message.messageType,
-          outcome: 'success',
-          destinations
-        }
-
-        sendResponse(logResponse)
       })
 
       return true
@@ -713,7 +686,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
     modules.run((module:REXServiceWorkerModule) => {
       return new Promise<void>((resolve) => {
-        const moduleHandled:boolean = module.handleMessage(message, sender, (response:REXPersistentEventMessageResponse) => {
+        const moduleHandled:boolean = module.handleMessage(message, sender, (response:REXMessageResponse) => {
           moduleResponses.push(response)
 
           resolve()
