@@ -146,15 +146,10 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
     chrome.runtime.onInstalled.addListener(function (details:object) { // eslint-disable-line @typescript-eslint/no-unused-vars
       // Record the install time once, the first time it is seen. Stored here so
-      // every extension has it via the getInstallTime message instead of each
+      // every extension has it via the getInstallTimestamp message instead of each
       // study extension recording its own. Set-if-absent so updates/reloads
       // never overwrite the original install timestamp.
-      chrome.storage.local.get('rexInstallTime')
-        .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          if (response.rexInstallTimestamp === undefined) {
-            chrome.storage.local.set({ rexInstallTimestamp: Date.now() })
-          }
-        })
+      rexCorePlugin.recordInstallTimestamp()
 
       rexCorePlugin.openExtensionWindow()
     })
@@ -493,12 +488,12 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     if (message.messageType == 'getInstallTimestamp') {
       chrome.storage.local.get('rexInstallTimestamp')
         .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          if (response.rexInstallTime) {
+          if (response.rexInstallTimestamp) {
             const installTimeResponse:REXGetInstallTimestampMessageResponse = {
               messageType: 'getInstallTimestamp',
               handler: 'rex-core',
               outcome: 'success',
-              installed: response.rexInstallTime
+              installed: response.rexInstallTimestamp
             }
 
             sendResponse([installTimeResponse])
@@ -508,7 +503,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
               handler: 'rex-core',
               outcome: 'error',
               error: {
-                message: `Unable to retrieve install time. Value stored: ${response.rexInstallTime}`
+                message: `Unable to retrieve install time. Value stored: ${response.rexInstallTimestamp}`
               }
             }])
           }
@@ -789,6 +784,17 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
           reject()
         })
     })
+  },
+  // An install timestamp recorded under the earlier key, rexInstallTime, is kept.
+  recordInstallTimestamp: ():Promise<void> => {
+    return chrome.storage.local.get(['rexInstallTimestamp', 'rexInstallTime'])
+      .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (response.rexInstallTimestamp !== undefined) {
+          return
+        }
+
+        return chrome.storage.local.set({ rexInstallTimestamp: response.rexInstallTime ?? Date.now() })
+      })
   },
   generateHash: (cleartext:string, algorithm:string = 'SHA-256'): Promise<string> => {
     return hash(cleartext, algorithm)

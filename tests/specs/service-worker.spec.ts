@@ -341,3 +341,35 @@ test('Service worker test: an updated value stays fetchable by its key', async (
 
   expect(storedValue).toEqual([{"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second", 'handler': 'rex-core'}])
 })
+
+test('Service worker test: getInstallTimestamp returns the stored install timestamp', async ({serviceWorker}) => {
+  const response = await serviceWorker.evaluate(async () => {
+    await new Promise((ready) => self.setTimeout(ready, 1500))
+
+    await chrome.storage.local.set({ rexInstallTimestamp: 1700000000000 })
+
+    return new Promise((answered) => {
+      self.rexCorePlugin.handleMessage({
+        'messageType': 'getInstallTimestamp'
+      }, null, answered)
+    })
+  })
+
+  expect(response).toEqual([{"messageType": "getInstallTimestamp", "handler": "rex-core", "outcome": "success", "installed": 1700000000000}])
+})
+
+test('Service worker test: the install timestamp keeps an earlier install time and is never overwritten', async ({serviceWorker}) => {
+  const stored = await serviceWorker.evaluate(async () => {
+    await new Promise((ready) => self.setTimeout(ready, 1500))
+
+    await chrome.storage.local.remove('rexInstallTimestamp')
+    await chrome.storage.local.set({ rexInstallTime: 1600000000000 })
+
+    await self.rexCorePlugin.recordInstallTimestamp()
+    await self.rexCorePlugin.recordInstallTimestamp()
+
+    return chrome.storage.local.get('rexInstallTimestamp')
+  })
+
+  expect(stored).toEqual({ rexInstallTimestamp: 1600000000000 })
+})
