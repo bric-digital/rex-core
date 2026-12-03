@@ -121,7 +121,8 @@ export interface REXWaitForConfigurationMessageResponse extends REXMessageRespon
 }
 
 export interface REXPersistentEventMessage extends REXMessage {
-  name: 'persistEvent',
+  messageType: 'persistEvent',
+  name: string,
   source: string,
   when: DateString,
   payload: any, // eslint-disable-line @typescript-eslint/no-explicit-any
