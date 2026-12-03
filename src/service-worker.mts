@@ -151,8 +151,8 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       // never overwrite the original install timestamp.
       chrome.storage.local.get('rexInstallTime')
         .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-          if (response.rexInstallTime === undefined) {
-            chrome.storage.local.set({ rexInstallTime: Date.now() })
+          if (response.rexInstallTimestamp === undefined) {
+            chrome.storage.local.set({ rexInstallTimestamp: Date.now() })
           }
         })
 
