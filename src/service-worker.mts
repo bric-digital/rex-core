@@ -5,10 +5,8 @@ import {
   type REXWaitForConfigurationMessageResponse, 
   type REXUpdateConfigurationMessage,
   type REXSetIdentifierMessage,
-  type REXFetchIdentifierMessageResponse,
-  type REXFetchInstallTimeMessageResponse,
-  type REXPersistentEventMessage,
-  type REXPersistentEventMessageResponse,
+  type REXGetIdentifierMessageResponse,
+  type REXGetInstallTimestampMessageResponse,
   type REXFetchValueMessage,
   type REXFetchValueMessageResponse,
   type REXStoreValueMessage,
@@ -17,8 +15,9 @@ import {
   type REXSetContextMessageResponse,
   type REXFetchContextMessageResponse,
   type REXLoadInitialConfigurationMessage,
+  type REXLoadPageScriptMessage,
+  type REXNoHandlerMessageResponse,
   type REXConfiguration,
-  DateString,
   REXStackOperator,
 } from './types.mjs'
 
@@ -93,14 +92,6 @@ export function registerREXModule(rexModule:REXServiceWorkerModule) {
     registeredExtensionModules.push(rexModule)
 
     rexModule.setup()
-  }
-}
-
-export function dispatchEvent(event:EventPayload) {
-  for (const extensionModule of registeredExtensionModules) {
-    if (extensionModule.logEvent !== undefined) {
-      extensionModule.logEvent(event)
-    }
   }
 }
 
@@ -187,7 +178,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
               chrome.runtime.sendMessage({
                 messageType: 'loadPageScript'
-              }).then((message) => {
+              } as REXLoadPageScriptMessage).then((message) => {
                 console.log(`[rex-core] Received message: ${message}`)
               })
             } else {
@@ -233,7 +224,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       }
     }
   },
-  handleMessage: (message:REXMessage, sender:chrome.runtime.MessageSender|null, sendResponse:(response:REXMessageResponse) => void):boolean => {
+  handleMessage: (message:REXMessage, sender:chrome.runtime.MessageSender|null, sendResponse:(response:REXMessageResponse[]) => void):boolean => {
     if (sender !== null && message.messageType === 'loadPageScript') {
       if (sender.tab !== undefined && sender.tab.id) {
         console.log('[rex-core] Loading content script...')
@@ -247,10 +238,10 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
           },
           files: ['/js/browser/bundle.js']
         }, function (result) { // eslint-disable-line @typescript-eslint/no-unused-vars
-          sendResponse({
+          sendResponse([{
             messageType: message.messageType,
             outcome: 'success'
-          })
+          }])
         })
       } else {
         console.log('[rex-core] Unable to load content script.')
@@ -265,18 +256,18 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       rexCorePlugin.initializeConfiguration(loadConfigMessage.configuration)
         .then((response:string) => {
           if (response.toLowerCase().startsWith('error')) {
-            sendResponse({
+            sendResponse([{
               messageType: message.messageType,
               outcome: 'error',
               error: {
                 message: response
               }
-            })
+            }])
           } else {
-            sendResponse({
+            sendResponse([{
               messageType: message.messageType,
               outcome: 'success'
-            })
+            }])
           }
         })
       return true
@@ -304,16 +295,16 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
                   }
                 }
 
-                sendResponse(errorResponse)
+                sendResponse([errorResponse])
               }
             } else {
               const configResponse: REXWaitForConfigurationMessageResponse = {
-                messageType: message.messageType,
+                messageType: 'waitForConfiguration',
                 outcome: 'success',
                 configuration
               }
 
-              sendResponse(configResponse)
+              sendResponse([configResponse])
             }
           }).catch((err) => {
             const errorResponse: REXMessageResponse = {
@@ -325,7 +316,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
               }
             }
 
-            sendResponse(errorResponse)
+            sendResponse([errorResponse])
           })
       }
 
@@ -339,10 +330,10 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
       rexCorePlugin.updateConfiguration(updateMessage.configuration)
         .then(() => {
-          sendResponse({
+          sendResponse([{
             messageType: message.messageType,
             outcome: 'success'
-          })
+          }])
         })
 
       return true
@@ -359,7 +350,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
             context
           }
 
-          sendResponse(setResponse)
+          sendResponse([setResponse])
         })
 
       return true
@@ -369,12 +360,12 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       rexCorePlugin.fetchConfigurationContext()
         .then((context:{ [key: string]: string }) => {
           const setResponse:REXFetchContextMessageResponse = {
-            messageType: message.messageType,
+            messageType: 'fetchConfigurationContext',
             outcome: 'success',
             context
           }
           
-          sendResponse(setResponse)
+          sendResponse([setResponse])
         })
 
       return true
@@ -398,13 +389,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
                   if (response.ok) {
                     response.json().then((jsonData:REXConfiguration) => {
                       if (jsonData === null || jsonData === undefined) {
-                        sendResponse({
+                        sendResponse([{
                           messageType: message.messageType,
                           outcome: 'error',
                           error: {
                             message: `Null configuration retrieved from ${configUrl}.`
                           }
-                        })
+                        }])
                       } else {
                         rexCorePlugin.updateConfiguration(jsonData)
                           .then(() => {
@@ -412,21 +403,21 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
                               extensionModule.refreshConfiguration()
                             }
 
-                            sendResponse({
+                            sendResponse([{
                               messageType: message.messageType,
                               outcome: 'success'
-                            })
+                            }])
                           })
                       }
                     })
                   } else {
-                    sendResponse({
+                    sendResponse([{
                       messageType: message.messageType,
                       outcome: 'error',
                       error: {
                         message: `Received HTTP error code ${response.status} from  ${configUrl}.`
                       }
-                    })
+                    }])
                   }
                 })
             })
@@ -441,10 +432,19 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       chrome.storage.local.set({
         rexIdentifier: setIdMessage.identifier
       }).then(() => {
-        sendResponse({
+        sendResponse([{
           messageType: message.messageType,
           outcome: 'success'
-        })
+        }])
+      }).catch((err) => {
+        sendResponse([{
+          messageType: message.messageType,
+          outcome: 'error',
+          error: {
+            message: `Failed to set identifier: ${err}`,
+            error: err
+          }
+        }])
       })
 
       return true
@@ -455,8 +455,8 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           const idResponse:REXIdentifierResponse = response as REXIdentifierResponse
 
-          const messageResponse:REXFetchIdentifierMessageResponse = {
-            messageType: message.messageType,
+          const messageResponse:REXGetIdentifierMessageResponse = {
+            messageType: 'getIdentifier',
             outcome: 'success',
             identifier: idResponse.rexIdentifier
           }
@@ -469,31 +469,31 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
             }
           }
           
-          sendResponse(messageResponse)
+          sendResponse([messageResponse])
         })
 
       return true
     }
 
-    if (message.messageType == 'getInstallTime') {
-      chrome.storage.local.get('rexInstallTime')
+    if (message.messageType == 'getInstallTimestamp') {
+      chrome.storage.local.get('rexInstallTimestamp')
         .then((response:{ [name: string]: any; }) => { // eslint-disable-line @typescript-eslint/no-explicit-any
           if (response.rexInstallTime) {
-            const installTimeResponse:REXFetchInstallTimeMessageResponse = {
-              messageType: message.messageType,
+            const installTimeResponse:REXGetInstallTimestampMessageResponse = {
+              messageType: 'getInstallTimestamp',
               outcome: 'success',
-              installed: new DateString(response.rexInstallTime)
+              installed: response.rexInstallTime
             }
 
-            sendResponse(installTimeResponse)
+            sendResponse([installTimeResponse])
           } else {
-            sendResponse({
+            sendResponse([{
               messageType: message.messageType,
               outcome: 'error',
               error: {
                 message: `Unable to retrieve install time. Value stored: ${response.rexInstallTime}`
               }
-            })
+            }])
           }
         })
 
@@ -503,10 +503,10 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     if (message.messageType == 'openWindow') {
       rexCorePlugin.openExtensionWindow()
 
-      sendResponse({
+      sendResponse([{
         messageType: message.messageType,
         outcome: 'success',
-      })
+      }])
 
       return true
     }
@@ -528,21 +528,21 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
             if (cursor) {
               const fetchResponse: REXFetchValueMessageResponse = {
-                messageType: message.messageType,
+                messageType: 'fetchValue',
                 outcome: 'success',
                 key: fetchMessage.key,
                 value: cursor.value.value
               }
 
-              sendResponse(fetchResponse)
+              sendResponse([fetchResponse])
             } else {
-              sendResponse({
+              sendResponse([{
                 messageType: message.messageType,
                 outcome: 'error',
                 error: {
                   message: `Unable to locate item with key ${fetchMessage.key}`
                 }
-              })
+              }])
             }
           }
         }
@@ -551,22 +551,22 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
           console.log(`[rex-core] Fetch error for ${fetchMessage.key}...`)
           console.log(event)
 
-          sendResponse({
+          sendResponse([{
             messageType: message.messageType,
             outcome: 'error',
             error: {
               message: `Error encountered fetching item with key ${fetchMessage.key}: ${event}`,
             }
-          })
+          }])
         }
       } else {
-        sendResponse({
+        sendResponse([{
           messageType: message.messageType,
           outcome: 'error',
           error: {
             message: `Unable to open local database to fetch value for ${fetchMessage.key}.`,
           }
-        })
+        }])
       }
 
       return true
@@ -597,29 +597,29 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
             const putRequest = objectStore.put(newValue, newValue.key)
 
             putRequest.onsuccess = function (putEvent) { // eslint-disable-line @typescript-eslint/no-unused-vars
-              sendResponse(storeResponse)
+              sendResponse([storeResponse])
             }
 
             putRequest.onerror = function (putEvent) {
               console.error(`[rex-core] Value NOT inserted successfully. ${newValue.key} = ${newValue.value}.`)
               console.error(putEvent)
 
-              sendResponse({
+              sendResponse([{
                 messageType: message.messageType,
                 outcome: 'error',
                 error: {
                   message: `Encountered error storing ${storeMessage.key} = ${storeMessage.value}: ${putEvent}`
                 }
-              })
+              }])
             }
           } else {
-            sendResponse({
+            sendResponse([{
               messageType: message.messageType,
               outcome: 'error',
               error: {
                 message: `Unable to open database to store ${storeMessage.key} = ${storeMessage.value}...`
               }
-            })
+            }])
           }
         }
 
@@ -646,20 +646,20 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
               const updateRequest = cursor.update(newValue)
 
               updateRequest.onsuccess = function (updateEvent:any) { // eslint-disable-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
-                sendResponse(storeResponse)
+                sendResponse([storeResponse])
               }
 
               updateRequest.onerror = function (updateEvent:any) { // eslint-disable-line @typescript-eslint/no-explicit-any
                 console.error(`[rex-core] Value NOT updated successfully. ${storeMessage.key} = ${newValue.value}.`)
                 console.error(updateEvent)
 
-                sendResponse({
+                sendResponse([{
                   messageType: message.messageType,
                   outcome: 'error',
                   error: {
                     message: `Encountered error updating ${storeMessage.key} = ${storeMessage.value}: ${updateEvent}`
                   }
-                })
+                }])
               }
             }
           }
@@ -685,6 +685,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     modules.push(...registeredExtensionModules)
 
     modules.run((module:REXServiceWorkerModule) => {
+      // TODO: Implement infrastructure here to resume if a module times out for some reason.
       return new Promise<void>((resolve) => {
         const moduleHandled:boolean = module.handleMessage(message, sender, (response:REXMessageResponse) => {
           moduleResponses.push(response)
@@ -699,22 +700,15 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
         }
       })
     }).then(() => {
-      let allResponse:REXMessageResponse = {
-        messageType: message.messageType,
-        outcome: 'success',
-        responses: moduleResponses
-      }
-
-      if (moduleResponses.length === 1) {
-        allResponse = moduleResponses[0] as REXMessageResponse
-      }
-
       if (handled) { // Question: what to return when MULTIPLE modules return a response?
-        sendResponse(allResponse)
+        sendResponse(moduleResponses)
       } else {
-        allResponse.outcome = 'no-handler'
+        const noHandlerResponse:REXNoHandlerMessageResponse = {
+          messageType: message.messageType,
+          outcome: 'no-handler',
+        }
 
-        sendResponse(allResponse)
+        sendResponse([noHandlerResponse])
       }
     })
 

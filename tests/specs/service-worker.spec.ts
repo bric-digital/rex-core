@@ -47,10 +47,10 @@ test('Service worker test: Local configuration mode fetches the bundled config',
         })
       })
       .then((workerResponse) => {
-        expect(workerResponse).toMatchObject({
+        expect(workerResponse).toMatchObject([{
           messageType: "refreshConfiguration",
           outcome: "success",
-        })
+        }])
 
         resolve()
       })
@@ -184,14 +184,14 @@ test('Service worker test: configuration context merges, deletes, and persists',
     })
   })
 
-  expect(context).toEqual({
+  expect(context).toEqual([{
     messageType: "fetchConfigurationContext",
     outcome: "success",
     context: {
       study: "demo-study",
       wave: "2",
     }
-  })
+  }])
 })
 
 test('Service worker test: refreshConfiguration appends the context to the fetch url', async ({serviceWorker}) => {
@@ -338,5 +338,5 @@ test('Service worker test: an updated value stays fetchable by its key', async (
     })
   })
 
-  expect(storedValue).toEqual({"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second"})
+  expect(storedValue).toEqual([{"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second"}])
 })

@@ -1,6 +1,6 @@
 {
     "name": "@bric/rex-core",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "description": "Core REX module providing services to other REX modules.",
     "keywords": [
         "extension",

@@ -111,82 +111,126 @@ export interface REXMessageResponse {
 }
 
 export interface REXWaitForConfigurationMessage extends REXMessage {
-    timeoutMs: number
+  messageType: 'waitForConfiguration',
+  timeoutMs: number
 }
 
 export interface REXWaitForConfigurationMessageResponse extends REXMessageResponse {
-    configuration: REXConfiguration
+  messageType: 'waitForConfiguration',
+  configuration: REXConfiguration
 }
 
 export interface REXPersistentEventMessage extends REXMessage {
-    name: string,
-    source: string,
-    when: DateString,
-    payload: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+  name: 'persistEvent',
+  source: string,
+  when: DateString,
+  payload: any, // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 export interface REXPersistentEventMessageResponse extends REXMessageResponse {
-  destinations: string[]
+  messageType: 'persistEvent'
 }
 
-export interface REXPersistentEventMessageResponse extends REXMessageResponse {
-    destinations: string[]
-}
 
 export interface REXUpdateConfigurationMessage extends REXMessage {
-    configuration: REXConfiguration
+  messageType: 'updateConfiguration',
+  configuration: REXConfiguration
 }
 
 export interface REXRefreshConfigurationMessage extends REXMessage {
-    configuration: REXConfiguration
+  messageType: 'refreshConfiguration',
+  configuration: REXConfiguration
 }
 
 export interface REXSetIdentifierMessage extends REXMessage {
-    identifier: string
+  messageType: 'setIdentifier',
+  identifier: string
 }
 
-export interface REXFetchIdentifierMessageResponse extends REXMessageResponse {
-    identifier: string
+export interface REXGetIdentifierMessage extends REXMessage {
+  messageType: 'getIdentifier'
 }
 
-export interface REXFetchInstallTimeMessageResponse extends REXMessageResponse {
-    installed: DateString
+export interface REXGetIdentifierMessageResponse extends REXMessageResponse {
+  messageType: 'getIdentifier'
+  identifier: string
+}
+
+export interface REXLoadPageScriptMessage extends REXMessage {
+  messageType: 'loadPageScript'
+}
+
+export interface REXGetInstallTimestampMessage extends REXMessage {
+  messageType: 'getInstallTimestamp'
+}
+
+export interface REXGetInstallTimestampMessageResponse extends REXMessageResponse {
+  messageType: 'getInstallTimestamp',
+  installed: number
+}
+
+export interface REXOpenWindowMessage extends REXMessage {
+  messageType: 'openWindow'
+}
+
+export interface REXOpenWindowMessageResponse extends REXMessageResponse {
+  messageType: 'openWindow'
 }
 
 export interface REXFetchValueMessage extends REXMessage {
+  messageType: 'fetchValue',
   key: string
 }
 export interface REXFetchValueMessageResponse extends REXMessageResponse {
+  messageType: 'fetchValue',
   key: string,
   value: any, // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 export interface REXStoreValueMessage extends REXMessage {
+  messageType: 'storeValue',
   key: string,
   value: any, // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-export interface REXStoreValueMessageResponse extends REXFetchValueMessageResponse {
-  created?: boolean
+export interface REXStoreValueMessageResponse extends REXMessageResponse {
+  messageType: 'storeValue',
+  created?: boolean,
+  key: string,
+  value: any, // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 export interface REXSetContextMessage extends REXMessage {
+  messageType: 'setConfigurationContext',
   context: {
     [key: string]: string | null
   }
 }
 
 export interface REXSetContextMessageResponse extends REXMessageResponse {
+  messageType: 'setConfigurationContext',
   context: {
     [key: string]: string
   }
 }
 
-export interface REXFetchContextMessageResponse extends REXSetContextMessageResponse { // eslint-disable-line @typescript-eslint/no-empty-object-type
-  // Declared as separate type in case expanded in the future.
+export interface REXNoHandlerMessageResponse extends REXMessageResponse {
+  outcome: 'no-handler'
+}
+
+export interface REXFetchContextMessage extends REXMessage {
+  messageType: 'fetchConfigurationContext',
+}
+
+export interface REXFetchContextMessageResponse extends REXMessageResponse {
+  messageType: 'fetchConfigurationContext',
+  context: {
+    [key: string]: string
+  }
 }
 
 export interface REXLoadInitialConfigurationMessage extends REXMessage {
+  messageType: 'loadInitialConfiguration',
   configuration: REXConfiguration
 }
 
