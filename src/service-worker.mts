@@ -734,7 +734,7 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       }
     })
 
-    return handled
+    return true
   },
   initializeConfiguration: (configuration:REXConfiguration): Promise<string> => {
     return new Promise((resolve) => {
