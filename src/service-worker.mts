@@ -692,6 +692,15 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
           doInsert()
         }
+      } else {
+        sendResponse([{
+          messageType: message.messageType,
+          handler: 'rex-core',
+          outcome: 'error',
+          error: {
+            message: `Unable to open local database to store value for ${storeMessage.key}.`,
+          }
+        }])
       }
 
       return true
