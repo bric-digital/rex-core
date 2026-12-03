@@ -100,11 +100,12 @@ export interface REXError {
 }
 
 export interface REXMessage {
-    messageType: string
+  messageType: string,
 }
 
 export interface REXMessageResponse {
     messageType: string,
+    handler: string,
     outcome: 'success'|'error'|'no-handler'|'timeout',
     error?: REXError,
     responses?: REXMessageResponse[]
@@ -131,7 +132,6 @@ export interface REXPersistentEventMessage extends REXMessage {
 export interface REXPersistentEventMessageResponse extends REXMessageResponse {
   messageType: 'persistEvent'
 }
-
 
 export interface REXUpdateConfigurationMessage extends REXMessage {
   messageType: 'updateConfiguration',

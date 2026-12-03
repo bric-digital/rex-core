@@ -187,6 +187,7 @@ test('Service worker test: configuration context merges, deletes, and persists',
   expect(context).toEqual([{
     messageType: "fetchConfigurationContext",
     outcome: "success",
+    handler: 'rex-core',
     context: {
       study: "demo-study",
       wave: "2",
@@ -338,5 +339,5 @@ test('Service worker test: an updated value stays fetchable by its key', async (
     })
   })
 
-  expect(storedValue).toEqual([{"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second"}])
+  expect(storedValue).toEqual([{"key": "rex-update-test", "messageType": "fetchValue", "outcome": "success", "value": "second", 'handler': 'rex-core'}])
 })
