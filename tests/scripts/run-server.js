@@ -58,6 +58,5 @@ app.get('/', (req, res) => {
 
 
 app.listen(port, () => {
-  console.log(process.cwd())
   console.log(`Server running on port ${port}...`);
 });
