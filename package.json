@@ -65,7 +65,7 @@
         "check-types": "^11.2.3",
         "chrome-types": "^0.1.468",
         "esbuild": "^0.28.1",
-        "eslint": "^10.16.0",
+        "eslint": "^10.17.0",
         "globals": "^17.15.0",
         "jiti": "^2.7.0",
         "jquery": "^4.1.0",
