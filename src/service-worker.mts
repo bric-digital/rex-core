@@ -219,7 +219,63 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
       }
     }
   },
+  wakeMessages: [] as REXMessage[],
+  wakeTimer: 0 as number,
+  wakeLimit: 0 as number,
+  wakeForMessage: (message:REXMessage) => {
+    if (rexCorePlugin.wakeMessages.length === 0) {
+      rexCorePlugin.wakeTimer = setInterval(() => {
+        chrome.runtime.getPlatformInfo()
+
+        console.log(`[rex-core] Waiting for completions for: ${JSON.stringify(rexCorePlugin.wakeMessages, null, 2)}`)
+      }, 15_000)
+
+      rexCorePlugin.wakeLimit = setTimeout(() => {
+        console.log(`[rex-core] Sleeping service worker timed out waiting for completions for: ${JSON.stringify(rexCorePlugin.wakeMessages, null, 2)}`)
+
+        rexCorePlugin.sleepAll()
+      }, 5 * 60_000)
+
+      console.log(`[rex-core] Wake timer and interval set for: ${JSON.stringify(message, null, 2)}`)
+    }
+
+    rexCorePlugin.wakeMessages.push(message)
+  },
+  sleepAll: () => {
+    rexCorePlugin.wakeMessages = []
+
+    clearInterval(rexCorePlugin.wakeTimer)
+    rexCorePlugin.wakeTimer = 0
+
+    clearTimeout(rexCorePlugin.wakeLimit)
+    rexCorePlugin.wakeLimit = 0
+  }, 
+  sleepForMessage: (message:REXMessage) => {
+    console.log(`[rex-core] Sleeping for: ${JSON.stringify(message, null, 2)}`)
+
+    if (rexCorePlugin.wakeMessages.includes(message)) {
+      rexCorePlugin.wakeMessages.splice(rexCorePlugin.wakeMessages.indexOf(message), 1)
+    }
+
+    if (rexCorePlugin.wakeMessages.length === 0) {
+      console.log(`[rex-core] All messages responded to. Sleeping service worker.`)
+
+      rexCorePlugin.sleepAll()
+    }
+  },
   handleMessage: (message:REXMessage, sender:chrome.runtime.MessageSender|null, sendResponse:(response:REXMessageResponse[]) => void):boolean => {
+    rexCorePlugin.wakeForMessage(message)
+
+    const originalSendResponse = sendResponse
+
+    sendResponse = function(response:REXMessageResponse[]) {
+      rexCorePlugin.sleepForMessage(message)
+
+      console.log(`[rex-core] Calling original sendResponse...`)
+
+      originalSendResponse(response)
+    }
+
     if (sender !== null && message.messageType === 'loadPageScript') {
       if (sender.tab !== undefined && sender.tab.id) {
         console.log('[rex-core] Loading content script...')
