@@ -226,17 +226,13 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     if (rexCorePlugin.wakeMessages.length === 0) {
       rexCorePlugin.wakeTimer = setInterval(() => {
         chrome.runtime.getPlatformInfo()
-
-        console.log(`[rex-core] Waiting for completions for: ${JSON.stringify(rexCorePlugin.wakeMessages, null, 2)}`)
       }, 15_000)
 
       rexCorePlugin.wakeLimit = setTimeout(() => {
-        console.log(`[rex-core] Sleeping service worker timed out waiting for completions for: ${JSON.stringify(rexCorePlugin.wakeMessages, null, 2)}`)
+        console.log(`[rex-core] Sleeping service worker timed out waiting for completions for: ${rexCorePlugin.wakeMessages.map((waiting) => waiting.messageType).join(', ')}`)
 
         rexCorePlugin.sleepAll()
       }, 5 * 60_000)
-
-      console.log(`[rex-core] Wake timer and interval set for: ${JSON.stringify(message, null, 2)}`)
     }
 
     rexCorePlugin.wakeMessages.push(message)
@@ -251,15 +247,11 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
     rexCorePlugin.wakeLimit = 0
   }, 
   sleepForMessage: (message:REXMessage) => {
-    console.log(`[rex-core] Sleeping for: ${JSON.stringify(message, null, 2)}`)
-
     if (rexCorePlugin.wakeMessages.includes(message)) {
       rexCorePlugin.wakeMessages.splice(rexCorePlugin.wakeMessages.indexOf(message), 1)
     }
 
     if (rexCorePlugin.wakeMessages.length === 0) {
-      console.log(`[rex-core] All messages responded to. Sleeping service worker.`)
-
       rexCorePlugin.sleepAll()
     }
   },
@@ -270,8 +262,6 @@ const rexCorePlugin = { // TODO rename to "engine" or something...
 
     sendResponse = function(response:REXMessageResponse[]) {
       rexCorePlugin.sleepForMessage(message)
-
-      console.log(`[rex-core] Calling original sendResponse...`)
 
       originalSendResponse(response)
     }
